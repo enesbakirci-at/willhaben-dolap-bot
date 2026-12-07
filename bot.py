@@ -258,10 +258,14 @@ def run():
                f"📍 {html.escape(place)} {where}\n{bat_txt}\n"
                + (ml_note + "\n" if ml_note else "")
                + f"\n👉 <a href=\"{link}\">Ilani ac / saticiya yaz</a>")
+        ok = False
         try:
-            notify(st, msg)
+            ok = notify(st, msg)
         except Exception as e:  # noqa
             log("Bildirim gonderilemedi:", e)
+        if not ok:
+            st["seen"].pop(ad_id, None)   # sonra tekrar denensin
+            continue
         sent += 1
     if ml_err:
         log("Merkliste hatasi:", ml_err)
