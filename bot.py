@@ -40,7 +40,8 @@ COLORS = {"Beyaz": ["weiß", "weiss", "white", "hochglanz weiß"],   # istenen r
 OTHER_COLORS = ["eiche", "sonoma", "buche", "nuss", "kiefer", "braun", "grau", "anthrazit",
                 "beige", "creme", "rot ", "blau", "grün", "gelb", "rosa", "holzoptik", "kirsch",
                 "ahorn", "wenge", "birke", "erle", "vollholz", "massivholz", "silber", "taupe"]
-SHPOCK = True                        # Shpock'ta da ara (Viyana)
+# Shpock bulut sunucularina sahte ilan gosteriyor; bu yuzden sadece Mac'te calisirken aranir
+SHPOCK = not os.environ.get("GITHUB_ACTIONS")
 SHPOCK_KEYWORDS = ["schrank", "kasten"]
 MAX_NOTIFY_PER_RUN = 10
 # ===================================================
@@ -234,8 +235,6 @@ def shpock_search():
                 continue
             seen.add(v["id"])
             loc = v.get("locality") or ""
-            if os.environ.get("DEBUG"):
-                log("  shpock:", kw, loc, v.get("price"), v.get("title", "")[:40])
             if not re.match(r"1[0-2]\d\d\b", loc) or v.get("isSold") or v.get("isExpired"):
                 continue                      # sadece Viyana posta kodlari (1010-1239)
             price = v.get("price") or 0
