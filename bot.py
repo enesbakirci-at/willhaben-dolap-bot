@@ -343,7 +343,9 @@ def run():
     ads = search()
     if SHPOCK:
         try:
-            ads += shpock_search()
+            sp = shpock_search()
+            log(f"Shpock: {len(sp)} Viyana ilani")
+            ads += sp
         except Exception as e:  # noqa
             log("Shpock okunamadi:", e)
     log(f"{len(ads)} ilan okundu")
