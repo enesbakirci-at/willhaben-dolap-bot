@@ -32,8 +32,14 @@ EXCLUDE = [                          # baslikta bunlar gecerse atla
     "laden", "regalboden", "einlage", "hosen", "setzkasten", "bettkasten",
     "spülkasten", "medizin", "schlüssel", "magnet", "dichtung", "suche ",
     "türen einzeln", "nur tür", "korpus", "vitrine", "bett", "korb", "einsatz",
-    "zubehör", "schiene", "stange", "scharnier",
+    "zubehör", "schublade", "schiene", "stange", "scharnier",
 ]
+COLORS = {"Beyaz": ["weiß", "weiss", "white", "hochglanz weiß"],   # istenen renkler
+          "Siyah": ["schwarz", "black"]}
+# Istenen renk yazmiyor ama bunlardan biri yaziyorsa atla:
+OTHER_COLORS = ["eiche", "sonoma", "buche", "nuss", "kiefer", "braun", "grau", "anthrazit",
+                "beige", "creme", "rot ", "blau", "grün", "gelb", "rosa", "holzoptik", "kirsch",
+                "ahorn", "wenge", "birke", "erle", "vollholz", "massivholz", "silber", "taupe"]
 MAX_NOTIFY_PER_RUN = 10
 # ===================================================
 
@@ -323,6 +329,14 @@ def run():
             continue
         if f is None and not any(w in head for w in WARDROBE_WORDS):
             continue
+        # Once baslikta yazan renge bak, sonra aciklamaya
+        color = next((c for c, ws in COLORS.items() if any(w in head for w in ws)), None)
+        if not color and any(w in head for w in OTHER_COLORS):
+            continue
+        if not color:
+            color = next((c for c, ws in COLORS.items() if any(w in full for w in ws)), None)
+        if not color and any(w in full for w in OTHER_COLORS):
+            continue
         n = doors(full)
         if n is not None and n not in (2, 3):
             continue
@@ -344,7 +358,7 @@ def run():
             size = label + (f" ({', '.join(parts)} cm)" if parts else f" ({' x '.join(str(int(x)) for x in triple)} cm)")
         else:
             size = "📏 Olcu yazmiyor, saticiya sor"
-        extras = []
+        extras = [f"🎨 {color}" if color else "🎨 Renk yazmiyor, fotografa bak"]
         if "spiegel" in full:
             extras.append("🪞 Aynali")
         if n:
