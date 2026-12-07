@@ -32,7 +32,7 @@ EXCLUDE = [                          # baslikta bunlar gecerse atla
     "laden", "regalboden", "einlage", "hosen", "setzkasten", "bettkasten",
     "spülkasten", "medizin", "schlüssel", "magnet", "dichtung", "suche ",
     "türen einzeln", "nur tür", "korpus", "vitrine", "bett", "korb", "einsatz",
-    "zubehör", "schublade", "schiene", "teile", "wedel", "stoff", "offen", "stange", "scharnier",
+    "zubehör", "schublade", "schiene", "teile", "wedel", "stoff", "stange", "scharnier",
 ]
 COLORS = {"Beyaz": ["weiß", "weiss", "white", "hochglanz weiß"],   # istenen renkler
           "Siyah": ["schwarz", "black"]}
