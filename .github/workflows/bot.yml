@@ -35,8 +35,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WH_COOKIE: ${{ secrets.WH_COOKIE }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DEBUG: ${{ inputs.test && '1' || '' }}
         run: |
-          if [ "${{ inputs.test }}" = "true" ]; then python bot.py --test; else python bot.py; fi
+          python bot.py
       - name: Durumu kaydet
         if: always()
         uses: actions/cache/save@v4

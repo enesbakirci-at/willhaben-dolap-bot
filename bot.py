@@ -234,6 +234,8 @@ def shpock_search():
                 continue
             seen.add(v["id"])
             loc = v.get("locality") or ""
+            if os.environ.get("DEBUG"):
+                log("  shpock:", kw, loc, v.get("price"), v.get("title", "")[:40])
             if not re.match(r"1[0-2]\d\d\b", loc) or v.get("isSold") or v.get("isExpired"):
                 continue                      # sadece Viyana posta kodlari (1010-1239)
             price = v.get("price") or 0
