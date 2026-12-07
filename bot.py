@@ -19,9 +19,9 @@ MAX_PRICE = 50                       # euro (0 = bedava ilanlar da dahil)
 AREA_ID = 900                        # 900 = Wien
 KEYWORDS = ["schrank", "kasten"]     # willhaben'de aranan kelimeler
 CATEGORY = "wohnen-haushalt-gastronomie-5387"
-MIN_HEIGHT = 200                     # cm
-DEPTH = (25, 30)                     # cm, en az - en cok
-WIDTH = (100, 130)                   # cm, en az - en cok
+HEIGHT = (200, 236)                  # cm, en az - en cok
+DEPTH = (20, 35)                     # cm, 35'ten derin olanlar ALINMAZ
+WIDTH = (100, 150)                   # cm, en az - en cok
 # Olcu yazmayan ilanlarda baslikta bunlardan biri varsa yine haber ver:
 WARDROBE_WORDS = ["kleiderschrank", "kleiderkasten", "garderobenschrank", "pax",
                   "schwebetür", "drehtür", "kleider"]
@@ -32,7 +32,7 @@ EXCLUDE = [                          # baslikta bunlar gecerse atla
     "laden", "regalboden", "einlage", "hosen", "setzkasten", "bettkasten",
     "spülkasten", "medizin", "schlüssel", "magnet", "dichtung", "suche ",
     "türen einzeln", "nur tür", "korpus", "vitrine", "bett", "korb", "einsatz",
-    "zubehör", "schublade", "schiene", "stange", "scharnier",
+    "zubehör", "schublade", "schiene", "teile", "wedel", "stoff", "offen", "stange", "scharnier",
 ]
 COLORS = {"Beyaz": ["weiß", "weiss", "white", "hochglanz weiß"],   # istenen renkler
           "Siyah": ["schwarz", "black"]}
@@ -262,7 +262,7 @@ def dims(text):
 def fits(found, triple):
     """True: uygun, False: uygun degil, None: olcu yok."""
     def ok(h=None, w=None, d=None):
-        return ((h is None or h >= MIN_HEIGHT) and (w is None or WIDTH[0] <= w <= WIDTH[1])
+        return ((h is None or HEIGHT[0] <= h <= HEIGHT[1]) and (w is None or WIDTH[0] <= w <= WIDTH[1])
                 and (d is None or DEPTH[0] <= d <= DEPTH[1]))
     if found:
         if not ok(found.get("h"), found.get("w"), found.get("d")):
