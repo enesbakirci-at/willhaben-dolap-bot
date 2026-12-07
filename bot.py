@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""willhaben MacBook bot: yeni ilanlari bulur, Merkliste'ye ekler, Telegram'a bildirir.
+"""willhaben dolap botu: yeni ilanlari bulur, Merkliste'ye ekler, Telegram'a bildirir.
 
 Ayarlar asagidaki AYARLAR bolumunde. Gizli bilgiler (Telegram anahtari, willhaben
 cerezi) koda yazilmaz; GitHub "Secrets" bolumunden ortam degiskeni olarak gelir.
@@ -15,18 +15,24 @@ import urllib.parse
 import urllib.request
 
 # ===================== AYARLAR =====================
-PRICE_FROM = 300
-PRICE_TO = 450
-KEYWORD = "macbook"
-CHIPS = ["m1", "m2"]                 # baslik ya da aciklamada gecmeli
-STATES = ["Wien"]                    # bu eyaletler VEYA PayLivery (gonderim) acik olanlar
-ALLOW_PAYLIVERY = True
-MIN_BATTERY = 85                     # ilanda pil % yaziyorsa bundan dusukse atla
-EXCLUDE = [                          # bu kelimeler gecerse atla
-    "defekt", "kaputt", "bastler", "ersatzteil", "suche ", "tausche",
-    "display neu", "displaytausch", "reparatur", "einbau", "wasserschaden",
-    "gesperrt", "icloud lock", "aktivierungssperre", "hülle", "huelle", "case ",
-    "netzteil", "ladekabel", "tastaturschutz", "gehäuse", "mainboard", "logicboard",
+MAX_PRICE = 50                       # euro (0 = bedava ilanlar da dahil)
+AREA_ID = 900                        # 900 = Wien
+KEYWORDS = ["schrank", "kasten"]     # willhaben'de aranan kelimeler
+CATEGORY = "wohnen-haushalt-gastronomie-5387"
+MIN_HEIGHT = 200                     # cm
+DEPTH = (25, 30)                     # cm, en az - en cok
+WIDTH = (100, 130)                   # cm, en az - en cok
+# Olcu yazmayan ilanlarda baslikta bunlardan biri varsa yine haber ver:
+WARDROBE_WORDS = ["kleiderschrank", "kleiderkasten", "garderobenschrank", "pax",
+                  "schwebetür", "drehtür", "kleider"]
+EXCLUDE = [                          # baslikta bunlar gecerse atla
+    "kühl", "gefrier", "unterschrank", "schuh", "tv", "fernseh", "lowboard",
+    "sideboard", "kommode", "bad", "waschbecken", "waschmaschin", "küche",
+    "umzug", "transport", "entrümpel", "montage", "räumung", "griff", "schloss",
+    "laden", "regalboden", "einlage", "hosen", "setzkasten", "bettkasten",
+    "spülkasten", "medizin", "schlüssel", "magnet", "dichtung", "suche ",
+    "türen einzeln", "nur tür", "korpus", "vitrine", "bett", "korb", "einsatz",
+    "zubehör", "schiene", "stange", "scharnier",
 ]
 MAX_NOTIFY_PER_RUN = 10
 # ===================================================
@@ -36,6 +42,7 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
 BASE = "https://www.willhaben.at"
 STATE_FILE = os.environ.get("STATE_FILE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json"))
 TG_TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 WH_COOKIE = os.environ.get("WH_COOKIE", "").strip()
 
 
@@ -103,7 +110,22 @@ def chat_id(st):
     return None
 
 
-def notify(st, text):
+def ntfy(text, link=None):
+    plain = html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
+    lines = [l for l in plain.splitlines() if "Ilani ac" not in l]
+    msg = {"topic": NTFY_TOPIC, "title": lines[0], "message": "\n".join(lines[1:]).strip() or lines[0],
+           "priority": 4, "tags": ["house"]}
+    if link:
+        msg["click"] = link
+        msg["actions"] = [{"action": "view", "label": "Ilani ac", "url": link}]
+    http("https://ntfy.sh/", "POST", headers={"Content-Type": "application/json"},
+         data=json.dumps(msg).encode("utf-8"))
+    return True
+
+
+def notify(st, text, link=None):
+    if NTFY_TOPIC:
+        return ntfy(text, link)
     cid = chat_id(st) if TG_TOKEN else None
     if not cid:
         log("Telegram ayarli degil ya da bota henuz /start yazilmadi. Mesaj:\n" + text)
@@ -175,32 +197,87 @@ def merkliste_add(ml, ad_id):
 
 # ---------------- arama ----------------
 def search():
-    q = urllib.parse.urlencode({"keyword": KEYWORD, "PRICE_FROM": PRICE_FROM,
-                                "PRICE_TO": PRICE_TO, "rows": 90, "sort": 1})
-    _, page = http(f"{BASE}/iad/kaufen-und-verkaufen/marktplatz?{q}")
-    sr = next_data(page)["props"]["pageProps"]["searchResult"]
-    return sr["advertSummaryList"]["advertSummary"]
+    ads, seen = [], set()
+    for kw in KEYWORDS:
+        q = urllib.parse.urlencode({"keyword": kw, "PRICE_TO": MAX_PRICE, "areaId": AREA_ID,
+                                    "rows": 90, "sort": 1})
+        _, page = http(f"{BASE}/iad/kaufen-und-verkaufen/marktplatz/{CATEGORY}?{q}")
+        sr = next_data(page)["props"]["pageProps"]["searchResult"]
+        for ad in sr["advertSummaryList"]["advertSummary"]:
+            if ad.get("id") not in seen:
+                seen.add(ad.get("id"))
+                ads.append(ad)
+        time.sleep(2)
+    return ads
 
 
-def battery(text):
-    m = re.search(r"(?:akku|batterie|battery|kapazit\w*|zustand)[^%\n]{0,40}?(\d{2,3})\s?%", text, re.I) \
-        or re.search(r"(\d{2,3})\s?%\s*(?:akku|batterie|battery|kapazit)", text, re.I)
-    if m and 40 <= int(m.group(1)) <= 100:
-        return int(m.group(1))
+NUM = r"(\d{1,3}(?:[.,]\d{1,2})?)"
+
+
+def cm(v):
+    x = float(v.replace(",", "."))
+    return x * 100 if x < 3 else x          # 2,10 m -> 210 cm
+
+
+def dims(text):
+    """Ilan metninden olculeri bulur: {'h':..,'w':..,'d':..} ve/veya etiketsiz uclu."""
+    t = text.lower()
+    found = {}
+    labels = {"h": r"h(?:öhe|oehe|och)?", "w": r"(?:b(?:reite|reit)?|l(?:änge|aenge)?)",
+              "d": r"t(?:iefe|ief)?"}
+    # "BxHxT: 120 x 64 x 40" bicimi
+    m = re.search(r"\b([bhtl])\s*[x×*/]\s*([bhtl])\s*[x×*/]\s*([bhtl])\b[^0-9]{0,15}" + NUM +
+                  r"\s*[x×*/]\s*" + NUM + r"\s*[x×*/]\s*" + NUM, t)
+    if m:
+        key = {"b": "w", "l": "w", "h": "h", "t": "d"}
+        for k, v in zip(m.groups()[:3], m.groups()[3:]):
+            found[key[k]] = cm(v)
+        return found, None
+    post_words = {"h": "hoch|höhe", "w": "breit|breite|lang", "d": "tief|tiefe"}
+    pre, post = {}, {}
+    for k, lab in labels.items():
+        m = re.search(r"\b" + lab + r"\b\.?\s*[:=]?\s*(?:ca\.?\s*)?" + NUM + r"\s*(?:cm|m)?\b", t)
+        if m:
+            pre[k] = m
+        m = re.search(NUM + r"\s*(?:cm|m)\s*(?:" + post_words[k] + r")\b", t)
+        if m:
+            post[k] = m
+    # Hangi yazim bicimi once geliyorsa onu kullan ("Hoehe 200" mu, "200 cm hoch" mu)
+    p0 = min((m.start() for m in pre.values()), default=10**9)
+    q0 = min((m.start() for m in post.values()), default=10**9)
+    use = post if q0 < p0 else pre
+    for k, m in use.items():
+        found[k] = cm(m.group(1))
+    m = re.search(NUM + r"\s*(?:cm)?\s*[x×*]\s*" + NUM + r"\s*(?:cm)?\s*[x×*]\s*" + NUM, t)
+    triple = [cm(v) for v in m.groups()] if m else None
+    return found, triple
+
+
+def fits(found, triple):
+    """True: uygun, False: uygun degil, None: olcu yok."""
+    def ok(h=None, w=None, d=None):
+        return ((h is None or h >= MIN_HEIGHT) and (w is None or WIDTH[0] <= w <= WIDTH[1])
+                and (d is None or DEPTH[0] <= d <= DEPTH[1]))
+    if found:
+        if not ok(found.get("h"), found.get("w"), found.get("d")):
+            return False
+        if len(found) == 3 or not triple:
+            return True
+    if triple:
+        import itertools
+        return any(ok(h, w, d) for h, w, d in itertools.permutations(triple))
     return None
 
 
 def pre_ok(a):
     t = a.get("HEADING", "").lower()
-    if "macbook" not in t:
-        return False
-    if a.get("STATE") not in STATES and not (ALLOW_PAYLIVERY and a.get("p2penabled") == "true"):
+    if not any(k in t for k in ("schrank", "kasten", "pax", "garderobe", "schränk", "kästen")):
         return False
     try:
-        if not (PRICE_FROM <= float(a.get("PRICE", 0)) <= PRICE_TO):
+        if float(a.get("PRICE") or 0) > MAX_PRICE:
             return False
     except ValueError:
-        return False
+        pass
     return not any(w in t for w in EXCLUDE)
 
 
@@ -210,9 +287,15 @@ def detail(seo_url):
     return clean(attrs(ad).get("DESCRIPTION", ""))
 
 
+def doors(text):
+    m = re.search(r"(\d|zwei|drei|vier|fünf|ein)\s*-?\s*(?:türig|türer|türen|tür\b)", text)
+    if not m:
+        return None
+    return {"ein": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5}.get(m.group(1)) or int(m.group(1))
+
+
 def run():
     st = load_state()
-    first = not st["seen"]
     ads = search()
     log(f"{len(ads)} ilan okundu")
     ml, ml_err = None, None
@@ -223,19 +306,25 @@ def run():
         if not ad_id or ad_id in st["seen"]:
             continue
         st["seen"][ad_id] = time.time()
-        if not pre_ok(a):
+        if not pre_ok(a) or sent >= MAX_NOTIFY_PER_RUN:
             continue
         time.sleep(3)
-        desc = detail(a["SEO_URL"])
-        full = (a.get("HEADING", "") + "\n" + desc).lower()
-        if not any(re.search(r"\b" + c + r"\b", full) for c in CHIPS):
+        try:
+            desc = detail(a["SEO_URL"])
+        except Exception as e:  # noqa
+            log("Ilan okunamadi:", e)
+            st["seen"].pop(ad_id, None)
             continue
-        if any(w in full for w in EXCLUDE):
+        head = a.get("HEADING", "").lower()
+        full = head + "\n" + desc.lower()
+        found, triple = dims(full)
+        f = fits(found, triple)
+        if f is False:
             continue
-        bat = battery(full)
-        if bat is not None and bat < MIN_BATTERY:
+        if f is None and not any(w in head for w in WARDROBE_WORDS):
             continue
-        if sent >= MAX_NOTIFY_PER_RUN:
+        n = doors(full)
+        if n is not None and n not in (2, 3):
             continue
         # Merkliste
         ml_note = ""
@@ -249,18 +338,28 @@ def run():
             except Exception as e:  # noqa
                 ml_err = ml_err or str(e)
                 ml_note = "⚠️ Merkliste'ye eklenemedi (giris yenilenmeli olabilir)"
-        where = "📦 PayLivery" if a.get("p2penabled") == "true" else ""
-        place = a.get("LOCATION") or a.get("STATE", "")
-        bat_txt = f"🔋 Pil: %{bat}" if bat else "🔋 Pil yuzdesi yazmiyor"
+        if f:
+            parts = [f"{k} {int(v)}" for k, v in (("Y", found.get("h")), ("G", found.get("w")), ("D", found.get("d"))) if v]
+            label = "📏 Olculer uygun" if (len(parts) == 3 or not parts) else "📏 Yazan olculer uygun, gerisini sor"
+            size = label + (f" ({', '.join(parts)} cm)" if parts else f" ({' x '.join(str(int(x)) for x in triple)} cm)")
+        else:
+            size = "📏 Olcu yazmiyor, saticiya sor"
+        extras = []
+        if "spiegel" in full:
+            extras.append("🪞 Aynali")
+        if n:
+            extras.append(f"🚪 {n} kapakli")
+        price = a.get("PRICE_FOR_DISPLAY") or "Bedava"
         link = f"{BASE}/iad/{a['SEO_URL']}"
-        msg = (f"💻 <b>{html.escape(a.get('HEADING',''))}</b>\n"
-               f"💶 {html.escape(a.get('PRICE_FOR_DISPLAY',''))}\n"
-               f"📍 {html.escape(place)} {where}\n{bat_txt}\n"
+        msg = (f"🗄 <b>{html.escape(a.get('HEADING',''))}</b>\n"
+               f"💶 {html.escape(price)}\n"
+               f"📍 {html.escape(a.get('LOCATION') or a.get('STATE',''))}\n{size}\n"
+               + (" · ".join(extras) + "\n" if extras else "")
                + (ml_note + "\n" if ml_note else "")
                + f"\n👉 <a href=\"{link}\">Ilani ac / saticiya yaz</a>")
         ok = False
         try:
-            ok = notify(st, msg)
+            ok = notify(st, msg, link)
         except Exception as e:  # noqa
             log("Bildirim gonderilemedi:", e)
         if not ok:
@@ -269,8 +368,6 @@ def run():
         sent += 1
     if ml_err:
         log("Merkliste hatasi:", ml_err)
-    if first:
-        log("Ilk calisma: mevcut ilanlar kaydedildi.")
     save_state(st)
     log(f"{sent} bildirim gonderildi")
 
@@ -278,7 +375,7 @@ def run():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--test":
         st = load_state()
-        ok = notify(st, "✅ willhaben MacBook botu calisiyor. Yeni ilan olunca buraya yazacagim.")
+        ok = notify(st, "✅ willhaben dolap botu calisiyor. Uygun dolap ilani olunca buraya yazacagim.")
         save_state(st)
         sys.exit(0 if ok else 1)
     run()

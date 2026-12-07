@@ -1,8 +1,8 @@
-# willhaben MacBook botu
+# willhaben dolap botu
 
-10 dakikada bir willhaben'de MacBook Air/Pro (M1/M2, 300–450 €, Viyana veya PayLivery) arar,
-yeni ilanı Merkliste'ye ekler ve Telegram'dan haber verir. Satıcıya mesajı sen atarsın.
+10 dakikada bir willhaben'de Viyana'daki en fazla 50 €'luk dolap ilanlarına bakar
+(yükseklik en az 200 cm, derinlik 25–30 cm, genişlik 100–130 cm, 2 ya da 3 kapaklı; aynalıysa belirtir).
+Uygun ilanı telefona ntfy bildirimi olarak gönderir. Satıcıya mesajı sen atarsın.
 
-- **Durdurmak:** GitHub'da bu projede *Actions* → soldan *willhaben MacBook bot* → sağ üstte `...` → *Disable workflow*. Tekrar açmak için *Enable workflow*.
-- **Aramayı değiştirmek:** `bot.py` içindeki *AYARLAR* bölümü (fiyat, çip, bölge, pil %, hariç kelimeler).
-- **willhaben girişi yenilemek:** *Settings* → *Secrets and variables* → *Actions* → `WH_COOKIE` → güncelle.
+- **Durdurmak:** GitHub'da bu projede *Actions* → soldan *willhaben dolap botu* → sağ üstte `...` → *Disable workflow*. Tekrar açmak için *Enable workflow*.
+- **Aramayı değiştirmek:** `bot.py` içindeki *AYARLAR* bölümü (fiyat, ölçüler, hariç kelimeler).

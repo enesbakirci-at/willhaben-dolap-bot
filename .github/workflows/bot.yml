@@ -1,4 +1,4 @@
-name: willhaben MacBook bot
+name: willhaben dolap botu
 
 on:
   schedule:
@@ -34,6 +34,7 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           WH_COOKIE: ${{ secrets.WH_COOKIE }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
           if [ "${{ inputs.test }}" = "true" ]; then python bot.py --test; else python bot.py; fi
       - name: Durumu kaydet
