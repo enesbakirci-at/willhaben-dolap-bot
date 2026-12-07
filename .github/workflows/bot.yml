@@ -1,0 +1,44 @@
+name: willhaben MacBook bot
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # 10 dakikada bir
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Sadece test mesaji gonder"
+        type: boolean
+        default: false
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Onceki durumu yukle
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+      - name: Botu calistir
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WH_COOKIE: ${{ secrets.WH_COOKIE }}
+        run: |
+          if [ "${{ inputs.test }}" = "true" ]; then python bot.py --test; else python bot.py; fi
+      - name: Durumu kaydet
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
