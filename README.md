@@ -1,6 +1,6 @@
 # willhaben dolap botu
 
-10 dakikada bir willhaben'de Viyana'daki en fazla 50 €'luk dolap ilanlarına bakar
+10 dakikada bir willhaben ve Shpock'ta Viyana'daki en fazla 50 €'luk dolap ilanlarına bakar
 (beyaz ya da siyah; yükseklik 200–236 cm, derinlik en fazla 35 cm, genişlik 100–150 cm, 2 ya da 3 kapaklı; aynalıysa belirtir).
 Uygun ilanı telefona ntfy bildirimi olarak gönderir. Satıcıya mesajı sen atarsın.
 

@@ -40,6 +40,8 @@ COLORS = {"Beyaz": ["weiß", "weiss", "white", "hochglanz weiß"],   # istenen r
 OTHER_COLORS = ["eiche", "sonoma", "buche", "nuss", "kiefer", "braun", "grau", "anthrazit",
                 "beige", "creme", "rot ", "blau", "grün", "gelb", "rosa", "holzoptik", "kirsch",
                 "ahorn", "wenge", "birke", "erle", "vollholz", "massivholz", "silber", "taupe"]
+SHPOCK = True                        # Shpock'ta da ara (Viyana)
+SHPOCK_KEYWORDS = ["schrank", "kasten"]
 MAX_NOTIFY_PER_RUN = 10
 # ===================================================
 
@@ -70,6 +72,8 @@ def next_data(page):
 
 
 def attrs(obj):
+    if "_attrs" in obj:
+        return obj["_attrs"]
     return {a["name"]: (a.get("values") or [""])[0] for a in obj.get("attributes", {}).get("attribute", [])}
 
 
@@ -217,6 +221,32 @@ def search():
     return ads
 
 
+def shpock_search():
+    """Shpock'taki Viyana ilanlarini willhaben bicimine cevirir."""
+    out, seen = [], set()
+    for kw in SHPOCK_KEYWORDS:
+        q = urllib.parse.urlencode({"q": kw, "locality": "wien"})
+        _, page = http(f"https://www.shpock.com/de-at/results?{q}")
+        d = next_data(page)
+        a = d.get("props", {}).get("apolloState") or d.get("props", {}).get("pageProps", {}).get("apolloState") or {}
+        for v in a.values():
+            if not isinstance(v, dict) or v.get("__typename") != "ItemSummary" or v["id"] in seen:
+                continue
+            seen.add(v["id"])
+            loc = v.get("locality") or ""
+            if not re.match(r"1[0-2]\d\d\b", loc) or v.get("isSold") or v.get("isExpired"):
+                continue                      # sadece Viyana posta kodlari (1010-1239)
+            price = v.get("price") or 0
+            out.append({"_attrs": {
+                "ADID": "sp-" + v["id"], "HEADING": v.get("title", ""), "PRICE": str(price),
+                "PRICE_FOR_DISPLAY": f"€ {price:g}" if price else "Bedava",
+                "LOCATION": loc, "_desc": v.get("description") or "",
+                "_link": v.get("canonicalURL") or "https://www.shpock.com" + v.get("path", ""),
+                "_source": "Shpock"}})
+        time.sleep(2)
+    return out
+
+
 NUM = r"(\d{1,3}(?:[.,]\d{1,2})?)"
 
 
@@ -256,6 +286,12 @@ def dims(text):
         found[k] = cm(m.group(1))
     m = re.search(NUM + r"\s*(?:cm)?\s*[x×*]\s*" + NUM + r"\s*(?:cm)?\s*[x×*]\s*" + NUM, t)
     triple = [cm(v) for v in m.groups()] if m else None
+    if not triple and not found:
+        m = re.search(NUM + r"\s*(?:cm)?\s*[x×*]\s*" + NUM + r"\s*(?:cm)?", t)
+        if m:
+            pair = [cm(v) for v in m.groups()]       # iki olcu: genislik x yukseklik
+            if min(pair) >= 20:                      # "3x4 Faecher" gibi seyleri sayma
+                triple = pair
     return found, triple
 
 
@@ -271,6 +307,8 @@ def fits(found, triple):
             return True
     if triple:
         import itertools
+        if len(triple) == 2:
+            return any(ok(h, w) for h, w in itertools.permutations(triple))
         return any(ok(h, w, d) for h, w, d in itertools.permutations(triple))
     return None
 
@@ -303,6 +341,11 @@ def doors(text):
 def run():
     st = load_state()
     ads = search()
+    if SHPOCK:
+        try:
+            ads += shpock_search()
+        except Exception as e:  # noqa
+            log("Shpock okunamadi:", e)
     log(f"{len(ads)} ilan okundu")
     ml, ml_err = None, None
     sent = 0
@@ -314,9 +357,10 @@ def run():
         st["seen"][ad_id] = time.time()
         if not pre_ok(a) or sent >= MAX_NOTIFY_PER_RUN:
             continue
-        time.sleep(3)
+        if "_desc" not in a:
+            time.sleep(3)
         try:
-            desc = detail(a["SEO_URL"])
+            desc = a["_desc"] if "_desc" in a else detail(a["SEO_URL"])
         except Exception as e:  # noqa
             log("Ilan okunamadi:", e)
             st["seen"].pop(ad_id, None)
@@ -342,7 +386,7 @@ def run():
             continue
         # Merkliste
         ml_note = ""
-        if cookie_header():
+        if cookie_header() and "_source" not in a:
             try:
                 if ml is None and ml_err is None:
                     ml = merkliste_setup(st)
@@ -355,6 +399,8 @@ def run():
         if f:
             parts = [f"{k} {int(v)}" for k, v in (("Y", found.get("h")), ("G", found.get("w")), ("D", found.get("d"))) if v]
             label = "📏 Olculer uygun" if (len(parts) == 3 or not parts) else "📏 Yazan olculer uygun, gerisini sor"
+            if triple and not parts:
+                label = "📏 Olculer uygun" if len(triple) == 3 else "📏 Yazan olculer uygun, derinligi sor"
             size = label + (f" ({', '.join(parts)} cm)" if parts else f" ({' x '.join(str(int(x)) for x in triple)} cm)")
         else:
             size = "📏 Olcu yazmiyor, saticiya sor"
@@ -364,7 +410,8 @@ def run():
         if n:
             extras.append(f"🚪 {n} kapakli")
         price = a.get("PRICE_FOR_DISPLAY") or "Bedava"
-        link = f"{BASE}/iad/{a['SEO_URL']}"
+        link = a.get("_link") or f"{BASE}/iad/{a['SEO_URL']}"
+        extras.append(f"🛒 {a.get('_source', 'willhaben')}")
         msg = (f"🗄 <b>{html.escape(a.get('HEADING',''))}</b>\n"
                f"💶 {html.escape(price)}\n"
                f"📍 {html.escape(a.get('LOCATION') or a.get('STATE',''))}\n{size}\n"
