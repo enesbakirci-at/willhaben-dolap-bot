@@ -2,7 +2,7 @@ name: willhaben dolap botu
 
 on:
   schedule:
-    - cron: "*/10 * * * *"   # 10 dakikada bir
+    - cron: "3,13,23,33,43,53 * * * *"   # 10 dakikada bir
   workflow_dispatch:
     inputs:
       test:
