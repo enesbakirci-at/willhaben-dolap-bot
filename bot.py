@@ -15,9 +15,9 @@ import urllib.parse
 import urllib.request
 
 # ===================== AYARLAR =====================
-MAX_PRICE = 50                       # euro (0 = bedava ilanlar da dahil)
+MAX_PRICE = 100                      # euro (0 = bedava ilanlar da dahil)
 AREA_ID = 900                        # 900 = Wien
-KEYWORDS = ["schrank", "kasten"]     # willhaben'de aranan kelimeler
+KEYWORDS = ["schrank", "kasten", "pax"]  # willhaben'de aranan kelimeler
 CATEGORY = "wohnen-haushalt-gastronomie-5387"
 HEIGHT = (200, 236)                  # cm, en az - en cok
 DEPTH = (20, 35)                     # cm, 35'ten derin olanlar ALINMAZ
@@ -412,6 +412,8 @@ def run():
             extras.append("🪞 Aynali")
         if n:
             extras.append(f"🚪 {n} kapakli")
+        if "pax" in full:
+            extras.insert(0, "⭐ IKEA PAX (fotograftakine benzer)")
         price = a.get("PRICE_FOR_DISPLAY") or "Bedava"
         link = a.get("_link") or f"{BASE}/iad/{a['SEO_URL']}"
         extras.append(f"🛒 {a.get('_source', 'willhaben')}")
