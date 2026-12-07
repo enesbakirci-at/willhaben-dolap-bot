@@ -6,3 +6,9 @@ Uygun ilanı telefona ntfy bildirimi olarak gönderir. Satıcıya mesajı sen at
 
 - **Durdurmak:** GitHub'da bu projede *Actions* → soldan *willhaben dolap botu* → sağ üstte `...` → *Disable workflow*. Tekrar açmak için *Enable workflow*.
 - **Aramayı değiştirmek:** `bot.py` içindeki *AYARLAR* bölümü (fiyat, ölçüler, hariç kelimeler).
+
+## Mac hatirlaticisi
+Mac her 10 dakikada bir GitHub'a "botu calistir" der (Mac acikken).
+Kapatmak icin Terminal'e yaz:
+
+    launchctl bootout gui/$(id -u)/com.dolapbotu.tetik
