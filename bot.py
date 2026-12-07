@@ -42,6 +42,7 @@ OTHER_COLORS = ["eiche", "sonoma", "buche", "nuss", "kiefer", "braun", "grau", "
                 "ahorn", "wenge", "birke", "erle", "vollholz", "massivholz", "silber", "taupe"]
 # Shpock bulut sunucularina sahte ilan gosteriyor; bu yuzden sadece Mac'te calisirken aranir
 SHPOCK = not os.environ.get("GITHUB_ACTIONS")
+PARTS = r"t[üu]r(e|en)?\b|t[üu]ren|schiebet|paneel|fächer|boden|böden|platte|körbe|korb|beleuchtung|led|leiste|glas|front|fardal|forsand|bergsbo|hasvik|auli|tyssedal|grimo|komplement"
 SHPOCK_KEYWORDS = ["schrank", "kasten"]
 MAX_NOTIFY_PER_RUN = 10
 # ===================================================
@@ -323,7 +324,12 @@ def pre_ok(a):
             return False
     except ValueError:
         pass
-    return not any(w in t for w in EXCLUDE)
+    if any(w in t for w in EXCLUDE):
+        return False
+    # Kapak, raf, cam, isik gibi tek parca ilanlarini ele (butun dolap degilse)
+    if re.search(PARTS, t) and not re.search(r"kleiderschrank\b", t) and not re.search(r"\d\s*-?\s*t[üu]r|mit .*t[üu]r", t):
+        return False
+    return True
 
 
 def detail(seo_url):
@@ -374,8 +380,10 @@ def run():
         f = fits(found, triple)
         if f is False:
             continue
-        if f is None and not any(w in head for w in WARDROBE_WORDS):
+        if f is None:   # olcu yazmayan ilani gonderme
             continue
+        if found.get("h") is None and not (triple and len(triple) == 3):
+            continue    # boyu (yukseklik) yazmiyorsa gonderme
         # Once baslikta yazan renge bak, sonra aciklamaya
         color = next((c for c, ws in COLORS.items() if any(w in head for w in ws)), None)
         if not color and any(w in head for w in OTHER_COLORS):
